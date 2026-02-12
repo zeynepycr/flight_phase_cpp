@@ -1,0 +1,65 @@
+name: Flight Phase Monitor CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y cmake g++ build-essential
+        
+    - name: Configure CMake
+      run: |
+        mkdir build
+        cd build
+        cmake -DCMAKE_BUILD_TYPE=Release ..
+        
+    - name: Build project
+      run: |
+        cd build
+        cmake --build . --config Release
+        
+    - name: Run all tests
+      run: |
+        cd build
+        ctest --output-on-failure --verbose
+        
+    - name: Run performance verification
+      run: |
+        cd build
+        ./flight_phase_tests --gtest_filter="PerformanceTest.*" --gtest_color=yes
+      continue-on-error: false  # Fail if performance tests fail
+      
+    - name: Test summary
+      if: always()
+      run: |
+        echo "Build and test job completed"
+        echo "Note: Performance requirements:"
+        echo "  - Local strict: <100ms for 100k updates"
+        echo "  - CI tolerance: <200ms (due to environment variability)"
+
+  quality-check:
+    name: Quality Summary
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    
+    steps:
+    - name: All checks passed
+      run: |
+        echo "✅ All quality gates passed:"
+        echo "  - Build succeeded with no errors"
+        echo "  - All unit tests passed"
+        echo "  - Performance constraints verified"
+        echo "  - CircularBuffer tests passed"
